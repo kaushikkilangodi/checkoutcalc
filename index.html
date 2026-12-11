@@ -144,7 +144,7 @@ dd { margin: 0; font-family: var(--font-num); font-weight: 500; font-variant-num
       <div class="field">
         <label for="checkin">Check-in time</label>
         <div class="row">
-          <input type="time" id="checkin" value="09:00" style="flex:1 1 140px">
+          <input type="time" id="checkin" value="09:00:00" step="1" style="flex:1 1 140px">
           <button type="button" class="btn-ghost" id="nowBtn">Use current time</button>
         </div>
       </div>
@@ -216,13 +216,13 @@ dd { margin: 0; font-family: var(--font-num); font-weight: 500; font-variant-num
   var STORE = "checkout-planner-v3";
 
   function num(v) { var n = parseInt(v, 10); return isNaN(n) || n < 0 ? 0 : n; }
-  function toMin(t) { if (!t) return null; var p = t.split(":"); return (+p[0]) * 60 + (+p[1]); }
+  function toMin(t) { if (!t) return null; var p = t.split(":"); return (+p[0]) * 60 + (+p[1]) + (+(p[2] || 0)) / 60; }
   function fmtClock(total) {
-    var m = ((total % DAY) + DAY) % DAY;
-    var h = Math.floor(m / 60), mm = m % 60;
+    var secs = ((Math.round(total * 60) % (DAY * 60)) + DAY * 60) % (DAY * 60);
+    var h = Math.floor(secs / 3600), mm = Math.floor(secs / 60) % 60, ss = secs % 60;
     var ap = h >= 12 ? "PM" : "AM";
     var h12 = h % 12 === 0 ? 12 : h % 12;
-    return { text: h12 + ":" + String(mm).padStart(2, "0"), ap: ap };
+    return { text: h12 + ":" + String(mm).padStart(2, "0") + (ss ? ":" + String(ss).padStart(2, "0") : ""), ap: ap };
   }
   /* Break entry: "34" means 34 minutes, "01:32" means 1 hour 32 minutes. Returns null when invalid. */
   function parseBreak(s) {
@@ -234,10 +234,13 @@ dd { margin: 0; font-family: var(--font-num); font-weight: 500; font-variant-num
     return null;
   }
   function fmtDur(mins) {
-    var h = Math.floor(mins / 60), m = mins % 60;
-    if (h && m) return h + "h " + m + "m";
-    if (h) return h + "h";
-    return m + "m";
+    var t = Math.round(mins * 60), neg = t < 0; if (neg) t = -t;
+    var h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, sc = t % 60;
+    var parts = [];
+    if (h) parts.push(h + "h");
+    if (m) parts.push(m + "m");
+    if (sc) parts.push(sc + "s");
+    return (neg ? "-" : "") + (parts.length ? parts.join(" ") : "0m");
   }
 
   function load() {
@@ -377,7 +380,7 @@ dd { margin: 0; font-family: var(--font-num); font-weight: 500; font-variant-num
   wireBreakField("breakM", 59, null, "breakH");
   $("nowBtn").addEventListener("click", function () {
     var d = new Date();
-    $("checkin").value = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+    $("checkin").value = pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + ":" + pad2(d.getSeconds());
     update();
   });
   ["checkin", "shiftH", "shiftM", "actualOut"].forEach(function (id) {
